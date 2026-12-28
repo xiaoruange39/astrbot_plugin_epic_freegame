@@ -1,6 +1,8 @@
 import asyncio
 import re
 import copy
+import math
+import random
 import json
 import html
 import base64
@@ -237,6 +239,154 @@ HTML_TEMPLATE = '''
   body.dark .footer { color: #4c6070; }
   body.dark .empty-hint { color: #4c6070; }
 
+  /* ========== 下雪模式 (冬日冰雪) ========== */
+  html.snow, body.snow {
+    background: #dce9f5 linear-gradient(160deg, #eaf3fb, #d3e4f4, #bcd4ec);
+    color: #2b3a55;
+  }
+
+  body.snow { position: relative; }
+
+  body.snow .header h1 {
+    color: #2f6fb3;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  body.snow .game-card {
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-top: 1px solid rgba(255, 255, 255, 1);
+  }
+
+  body.snow .game-status.free { color: #1e8e5a; }
+  body.snow .game-status.upcoming { color: #d67a18; }
+  body.snow .game-title { color: #1a2a42; }
+  body.snow .game-desc { color: #5a6c84; }
+  body.snow .price-original { color: #96a4b6; }
+  body.snow .price-current-free { color: #1e8e5a; }
+  body.snow .price-current-upcoming { color: #d67a18; }
+  body.snow .footer { color: #8ca0b8; }
+  body.snow .empty-hint { color: #8ca0b8; }
+
+  /* 雪花装饰层：仅下雪主题显示，静态定位保证截图稳定 */
+  .snow-layer {
+    display: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body.snow .snow-layer { display: block; }
+
+  .snow-layer svg {
+    position: absolute;
+    display: block;
+    user-select: none;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  /* 底部积雪：仅下雪主题显示，两层雪堆营造起伏感 */
+  .snow-ground {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 56px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body.snow .snow-ground { display: block; }
+
+  .snow-ground svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 为底部积雪留出空间，避免页脚压在雪堆上 */
+  body.snow .app { padding-bottom: 64px; }
+
+  /* 远景：朦胧月亮与雪山剪影 */
+  .snow-backdrop {
+    display: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body.snow .snow-backdrop { display: block; }
+
+  .snow-moon {
+    position: absolute;
+    top: 22px;
+    right: 30px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 26px 10px rgba(255, 255, 255, 0.5);
+  }
+
+  .snow-mountains {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 34px;
+    height: 170px;
+  }
+
+  .snow-mountains svg { display: block; width: 100%; height: 100%; }
+
+  /* 雪堆小场景：松树、雪人、礼物盒 */
+  .snow-scene {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    height: 96px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body.snow .snow-scene { display: block; }
+
+  .snow-scene svg { display: block; width: 100%; height: 100%; }
+
+  /* 卡片顶沿积雪：白色雪檐 + 圆弧雪滴 */
+  body.snow .game-card { position: relative; }
+
+  body.snow .game-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    background:
+      linear-gradient(#fff, #fff) top / 100% 5px no-repeat,
+      radial-gradient(circle at 9px 0, #fff 7px, rgba(255, 255, 255, 0) 8px) top left / 18px 12px repeat-x;
+    opacity: 0.95;
+  }
+
+  /* 标题两侧雪花 */
+  .title-flake {
+    display: none;
+    width: 18px;
+    height: 18px;
+    vertical-align: -2px;
+    margin: 0 10px;
+  }
+
+  body.snow .title-flake { display: inline-block; }
+
   /* ========== 通用布局 ========== */
   .header {
     text-align: center;
@@ -335,9 +485,65 @@ HTML_TEMPLATE = '''
 </style>
 </head>
 <body class="{{ theme }}">
+<div class="snow-backdrop" aria-hidden="true">
+  <div class="snow-moon"></div>
+  <div class="snow-mountains">
+    <svg viewBox="0 0 600 170" preserveAspectRatio="none">
+      <path d="M0,170 L0,110 L70,40 L130,95 L210,25 L290,100 L370,55 L450,110 L520,60 L600,120 L600,170 Z" fill="rgba(148,180,216,0.32)"/>
+      <path d="M58,52 L70,40 L82,52 L76,49 L70,53 L64,49 Z" fill="rgba(255,255,255,0.75)"/>
+      <path d="M198,37 L210,25 L222,37 L216,34 L210,38 L204,34 Z" fill="rgba(255,255,255,0.75)"/>
+      <path d="M508,72 L520,60 L532,72 L526,69 L520,73 L514,69 Z" fill="rgba(255,255,255,0.75)"/>
+      <path d="M0,170 L0,140 L90,80 L180,135 L260,90 L360,140 L460,95 L560,140 L600,120 L600,170 Z" fill="rgba(122,158,202,0.28)"/>
+    </svg>
+  </div>
+</div>
+<div class="snow-layer" aria-hidden="true"></div>
+<div class="snow-ground" aria-hidden="true">
+  <svg viewBox="0 0 600 56" preserveAspectRatio="none">
+    <path d="M0,30 C50,16 110,38 180,28 C250,18 320,42 400,32 C470,24 540,38 600,26 L600,56 L0,56 Z" fill="rgba(255,255,255,0.65)"/>
+    <path d="M0,44 C70,32 150,52 240,42 C330,32 420,54 500,44 C550,38 580,46 600,42 L600,56 L0,56 Z" fill="#ffffff"/>
+  </svg>
+</div>
+<div class="snow-scene" aria-hidden="true">
+  <svg viewBox="0 0 600 96">
+    <!-- 左侧松树（大） -->
+    <rect x="43" y="78" width="6" height="10" fill="#8a6f5c"/>
+    <path d="M46,28 L62,58 L30,58 Z" fill="#6d94b5"/>
+    <path d="M46,44 L66,74 L26,74 Z" fill="#6d94b5"/>
+    <path d="M46,58 L70,88 L22,88 Z" fill="#6d94b5"/>
+    <path d="M46,28 L54,43 L46,41 L38,43 Z" fill="rgba(255,255,255,0.8)"/>
+    <!-- 左侧松树（小） -->
+    <rect x="92" y="84" width="5" height="8" fill="#8a6f5c"/>
+    <path d="M95,50 L107,72 L83,72 Z" fill="#7fa3c2"/>
+    <path d="M95,62 L110,86 L80,86 Z" fill="#7fa3c2"/>
+    <!-- 礼物盒 -->
+    <rect x="122" y="72" width="20" height="16" rx="2" fill="#c98080"/>
+    <rect x="130" y="72" width="4" height="16" fill="#f3e3c3"/>
+    <ellipse cx="128" cy="69" rx="4" ry="3" fill="#f3e3c3"/>
+    <ellipse cx="136" cy="69" rx="4" ry="3" fill="#f3e3c3"/>
+    <!-- 雪人 -->
+    <line x1="492" y1="72" x2="482" y2="64" stroke="#8a6f5c" stroke-width="2" stroke-linecap="round"/>
+    <line x1="518" y1="72" x2="528" y2="64" stroke="#8a6f5c" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="505" cy="78" r="13" fill="#ffffff" stroke="#b9cfe4" stroke-width="1.5"/>
+    <circle cx="505" cy="58" r="9" fill="#ffffff" stroke="#b9cfe4" stroke-width="1.5"/>
+    <circle cx="502" cy="55" r="1.3" fill="#46617f"/>
+    <circle cx="508" cy="55" r="1.3" fill="#46617f"/>
+    <path d="M505,58 L513,60 L505,62 Z" fill="#e8964a"/>
+    <path d="M496,66 Q505,70 514,66 L514,69 Q505,73 496,69 Z" fill="#d98a8a"/>
+    <rect x="509" y="68" width="4" height="9" rx="1.5" fill="#d98a8a"/>
+    <circle cx="505" cy="75" r="1.2" fill="#46617f"/>
+    <circle cx="505" cy="81" r="1.2" fill="#46617f"/>
+    <!-- 右侧松树 -->
+    <rect x="557" y="78" width="6" height="10" fill="#8a6f5c"/>
+    <path d="M560,32 L575,60 L545,60 Z" fill="#6d94b5"/>
+    <path d="M560,47 L579,76 L541,76 Z" fill="#6d94b5"/>
+    <path d="M560,60 L582,88 L538,88 Z" fill="#6d94b5"/>
+    <path d="M560,32 L567,45 L560,43 L553,45 Z" fill="rgba(255,255,255,0.8)"/>
+  </svg>
+</div>
 <div class="app">
   <div class="header">
-    <h1>Epic免费游戏</h1>
+    <h1><svg class="title-flake" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5M4 6l3.4 0.4M4 6l0.4 3.4M20 18l-3.4-0.4M20 18l-0.4-3.4M20 6l-3.4 0.4M20 6l-0.4 3.4M4 18l3.4-0.4M4 18l0.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>Epic免费游戏<svg class="title-flake" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5M4 6l3.4 0.4M4 6l0.4 3.4M20 18l-3.4-0.4M20 18l-0.4-3.4M20 6l-3.4 0.4M20 6l-0.4 3.4M4 18l3.4-0.4M4 18l0.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></h1>
   </div>
 
   <div class="game-grid">
@@ -377,6 +583,44 @@ HTML_TEMPLATE = '''
     Epic Games 周免游戏推送 · by xiaoruange39 · Powered by AstrBot
   </div>
 </div>
+<script>
+(function () {
+  // 下雪主题：按面积固定密度生成雪花。
+  // 每片雪花是宽高相等的内联 SVG（固定像素尺寸 + 默认 preserveAspectRatio），
+  // 不随图片高度/宽度缩放，任何渲染缩放下都不会变形。
+  if (!document.body.classList.contains('snow')) return;
+  var layer = document.querySelector('.snow-layer');
+  if (!layer) return;
+  var W = document.body.offsetWidth, H = document.body.offsetHeight;
+  var seed = 20261228;
+  function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  var NS = 'http://www.w3.org/2000/svg';
+  var FLAKE = 'M12 2v20M4 6l16 12M20 6L4 18'
+    + 'M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5'
+    + 'M4 6l3.4 0.4M4 6l0.4 3.4M20 18l-3.4-0.4M20 18l-0.4-3.4'
+    + 'M20 6l-3.4 0.4M20 6l-0.4 3.4M4 18l3.4-0.4M4 18l0.4-3.4';
+  var count = Math.max(6, Math.round(W * H / 18000));
+  for (var i = 0; i < count; i++) {
+    var size = 8 + rnd() * 12;
+    var x = rnd() * (W - size), y = rnd() * (H - size);
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    svg.style.left = x + 'px';
+    svg.style.top = y + 'px';
+    svg.style.opacity = (0.45 + rnd() * 0.45).toFixed(2);
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', FLAKE);
+    p.setAttribute('stroke', '#ffffff');
+    p.setAttribute('stroke-width', '1.6');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('fill', 'none');
+    svg.appendChild(p);
+    layer.appendChild(svg);
+  }
+})();
+</script>
 </body>
 </html>
 '''
@@ -408,6 +652,10 @@ class EpicFreeGamePlugin(Star):
         self.cron_time: str = config.get("cron_time", "")
         self.enable_cache: bool = config.get("enable_cache", True)
         self.dark_mode: bool = config.get("dark_mode", True)
+        # 主题：显式选择优先；"跟随深色模式"（或旧配置缺失）时沿用 dark_mode 开关
+        theme_raw = config.get("theme", "跟随深色模式")
+        theme_map = {"深色": "dark", "浅色": "light", "下雪": "snow"}
+        self.theme: str = theme_map.get(theme_raw) or ("dark" if self.dark_mode else "light")
         self.show_loading_message: bool = config.get("show_loading_message", True)
         self.render_mode: str = config.get("render_mode", "自动")
 
@@ -740,7 +988,7 @@ class EpicFreeGamePlugin(Star):
 
         render_data = {
             "all_games": all_games,
-            "theme": "dark" if self.dark_mode else "light",
+            "theme": self.theme,
         }
 
         # 与 who_at_me 一致：优先让 Playwright 截取页面元素本身。viewport
@@ -1024,6 +1272,181 @@ class EpicFreeGamePlugin(Star):
         except Exception:
             return None
 
+    @staticmethod
+    def _draw_snowflakes(img: "PILImage.Image", scale: int) -> None:
+        """下雪主题：在背景上绘制静态雪花点缀（固定随机种子，渲染结果可复现）"""
+        rng = random.Random(20261228)
+        draw = ImageDraw.Draw(img, "RGBA")
+        w, h = img.size
+        count = max(8, (w * h) // (16000 * scale * scale))
+        for _ in range(count):
+            x = rng.uniform(0, w)
+            y = rng.uniform(0, h)
+            r = rng.uniform(1.2, 3.4) * scale
+            alpha = rng.randint(110, 210)
+            draw.ellipse([(x - r, y - r), (x + r, y + r)], fill=(255, 255, 255, alpha))
+
+    @staticmethod
+    def _draw_snow_ground(img: "PILImage.Image", scale: int) -> None:
+        """下雪主题：在画布底部绘制两层起伏的积雪"""
+        draw = ImageDraw.Draw(img, "RGBA")
+        w, h = img.size
+        layers = (
+            (34, 8, 60, 0.0, (255, 255, 255, 170)),
+            (20, 6, 45, 2.0, (255, 255, 255, 240)),
+        )
+        for base, amp, period, phase, color in layers:
+            points = [
+                (x, h - base * scale + amp * scale * math.sin(x / (period * scale) + phase))
+                for x in range(0, w + 1, 4 * scale)
+            ]
+            points += [(w, h), (0, h)]
+            draw.polygon(points, fill=color)
+
+    @staticmethod
+    def _draw_flake_icon(draw, cx, cy, r, color, width):
+        """绘制六角雪花图标：六条辐条 + 每条辐条末端的人字形冰晶分叉"""
+        for k in range(6):
+            ang = math.pi / 2 + k * math.pi / 3
+            dx, dy = math.cos(ang), math.sin(ang)
+            draw.line([(cx, cy), (cx + r * dx, cy + r * dy)], fill=color, width=width)
+            # 在 60% 处向两侧后方画出分叉
+            bx, by = cx + 0.6 * r * dx, cy + 0.6 * r * dy
+            bl = 0.32 * r
+            for side in (-1, 1):
+                ba = ang + side * math.pi / 3.5
+                draw.line([(bx, by), (bx + bl * math.cos(ba), by + bl * math.sin(ba))],
+                          fill=color, width=width)
+
+    @staticmethod
+    def _draw_snow_backdrop(img: "PILImage.Image", scale: int) -> None:
+        """下雪主题远景：朦胧月亮 + 两层雪山剪影（带雪顶）"""
+        S = scale
+        w, h = img.size
+        draw = ImageDraw.Draw(img, "RGBA")
+        # 月亮：径向渐变柔光（避免同心圆环的生硬感）
+        mx, my = w - 52 * S, 44 * S
+        glow_r = 36 * S
+        grad = PILImage.radial_gradient("L").resize((glow_r * 2, glow_r * 2), PILImage.LANCZOS)
+        glow = PILImage.new("RGBA", (glow_r * 2, glow_r * 2), (255, 255, 255, 0))
+        glow.putalpha(grad.point(lambda v: max(0, 200 - v)))
+        img.paste(glow, (mx - glow_r, my - glow_r), glow)
+        glow.close()
+        grad.close()
+        r = 20 * S
+        draw.ellipse([(mx - r, my - r), (mx + r, my + r)], fill=(255, 255, 255, 240))
+        # 雪山：坐标为 (x, 距山脚高度)，山脚位于底部积雪上方
+        base = h - 34 * S
+        far = [(0, 60), (70, 130), (130, 75), (210, 145), (290, 70),
+               (370, 115), (450, 60), (520, 110), (600, 50)]
+        near = [(0, 30), (90, 90), (180, 35), (260, 80), (360, 30),
+                (460, 75), (560, 30), (600, 50)]
+        for peaks, color in ((far, (148, 180, 216, 80)), (near, (122, 158, 202, 70))):
+            pts = [(x * S, base - ph * S) for x, ph in peaks]
+            pts += [(w, h), (0, h)]
+            draw.polygon(pts, fill=color)
+        # 远山雪顶
+        for px, ph in ((70, 130), (210, 145), (520, 110)):
+            x, y = px * S, base - ph * S
+            draw.polygon(
+                [(x - 12 * S, y + 12 * S), (x, y), (x + 12 * S, y + 12 * S),
+                 (x + 6 * S, y + 9 * S), (x, y + 13 * S), (x - 6 * S, y + 9 * S)],
+                fill=(255, 255, 255, 190),
+            )
+
+    @staticmethod
+    def _draw_snow_scene(img: "PILImage.Image", scale: int) -> None:
+        """下雪主题近景：雪堆上的松树、礼物盒与雪人"""
+        S = scale
+        w, h = img.size
+        draw = ImageDraw.Draw(img, "RGBA")
+        pine, pine2 = (109, 148, 181, 255), (127, 163, 194, 255)
+        trunk = (138, 111, 92, 255)
+
+        def tree(cx, bottom, size, color):
+            # size: 1.0 大树 / 0.65 小树
+            u = size * S
+            draw.rectangle([(cx - 3 * u, bottom - 10 * u), (cx + 3 * u, bottom)], fill=trunk)
+            for top, half, bot in ((60, 16, 30), (44, 20, 16), (30, 24, 0)):
+                draw.polygon(
+                    [(cx, bottom - top * u), (cx + half * u, bottom - bot * u),
+                     (cx - half * u, bottom - bot * u)],
+                    fill=color,
+                )
+            # 树顶积雪
+            draw.polygon(
+                [(cx, bottom - 60 * u), (cx + 8 * u, bottom - 45 * u),
+                 (cx, bottom - 47 * u), (cx - 8 * u, bottom - 45 * u)],
+                fill=(255, 255, 255, 205),
+            )
+
+        tree(46 * S, h - 14 * S, 1.0, pine)
+        tree(95 * S, h - 10 * S, 0.65, pine2)
+        tree(560 * S, h - 14 * S, 1.0, pine)
+
+        # 礼物盒
+        gx, gy = 122 * S, h - 32 * S
+        draw.rounded_rectangle([(gx, gy), (gx + 20 * S, gy + 16 * S)], radius=2 * S,
+                               fill=(201, 128, 128, 255))
+        draw.rectangle([(gx + 8 * S, gy), (gx + 12 * S, gy + 16 * S)], fill=(243, 227, 195, 255))
+        for bx in (gx + 6 * S, gx + 14 * S):
+            draw.ellipse([(bx - 4 * S, gy - 6 * S), (bx + 4 * S, gy)], fill=(243, 227, 195, 255))
+
+        # 雪人
+        cx = 505 * S
+        by, ty = h - 26 * S, h - 46 * S
+        outline = (185, 207, 228, 255)
+        face = (70, 97, 127, 255)
+        lw = max(1, int(1.5 * S))
+        draw.line([(cx - 13 * S, by - 6 * S), (cx - 23 * S, by - 14 * S)], fill=trunk, width=2 * S)
+        draw.line([(cx + 13 * S, by - 6 * S), (cx + 23 * S, by - 14 * S)], fill=trunk, width=2 * S)
+        draw.ellipse([(cx - 13 * S, by - 13 * S), (cx + 13 * S, by + 13 * S)],
+                     fill=(255, 255, 255, 255), outline=outline, width=lw)
+        draw.ellipse([(cx - 9 * S, ty - 9 * S), (cx + 9 * S, ty + 9 * S)],
+                     fill=(255, 255, 255, 255), outline=outline, width=lw)
+        for ex in (cx - 3 * S, cx + 3 * S):
+            draw.ellipse([(ex - 1.3 * S, ty - 4.3 * S), (ex + 1.3 * S, ty - 1.7 * S)], fill=face)
+        draw.polygon([(cx, ty), (cx + 8 * S, ty + 2 * S), (cx, ty + 4 * S)], fill=(232, 150, 74, 255))
+        scarf = (217, 138, 138, 255)
+        draw.line([(cx - 9 * S, ty + 9 * S), (cx + 9 * S, ty + 9 * S)], fill=scarf, width=3 * S)
+        draw.rounded_rectangle([(cx + 4 * S, ty + 9 * S), (cx + 8 * S, ty + 18 * S)],
+                               radius=1.5 * S, fill=scarf)
+        for by2 in (by - 3 * S, by + 3 * S):
+            draw.ellipse([(cx - 1.2 * S, by2 - 1.2 * S), (cx + 1.2 * S, by2 + 1.2 * S)], fill=face)
+
+    @staticmethod
+    def _draw_card_snow(img: "PILImage.Image", x: int, y: int, cw: int, ch: int, scale: int) -> None:
+        """下雪主题：卡片顶沿积雪（白色雪檐 + 圆弧雪滴，按卡片圆角裁剪）
+
+        以 2x 超采样绘制后缩小抗锯齿；合成时必须把雪檐自身 alpha 与
+        卡片圆角蒙版相乘，否则透明区域会把黑色 RGB 底贴到卡片上。
+        """
+        from PIL import ImageChops
+        S = scale * 2
+        tile_h = 12 * S
+        tile = PILImage.new("RGBA", (cw * 2, tile_h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(tile)
+        snow = (255, 255, 255, 242)
+        d.rectangle([(0, 0), (cw * 2, 5 * S)], fill=snow)
+        # 雪滴图案整体水平居中，保证左右边缘对称
+        r = 4 * S
+        step = 18 * S
+        n = max(1, int((cw * 2 - 12 * S) / step) + 1)
+        start = (cw * 2 - (n - 1) * step) / 2
+        for i in range(n):
+            cx = start + i * step
+            d.ellipse([(cx - r, 5 * S - r), (cx + r, 5 * S + r)], fill=snow)
+        tile = tile.resize((cw, 12 * scale), PILImage.LANCZOS)
+        mask = PILImage.new("L", (cw * 2, ch * 2), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            [(0, 0), (cw * 2 - 1, ch * 2 - 1)], radius=16 * S, fill=255,
+        )
+        mask = mask.resize((cw, ch), PILImage.LANCZOS).crop((0, 0, cw, 12 * scale))
+        combined = ImageChops.multiply(tile.getchannel("A"), mask)
+        img.paste(tile.convert("RGB"), (x, y), combined)
+        tile.close()
+        mask.close()
+
     async def _render_games_local(self, games: list[dict]) -> Comp.Image:
         """使用 Pillow 本地渲染游戏卡片，返回 base64 编码的 Image 组件"""
 
@@ -1062,16 +1485,36 @@ class EpicFreeGamePlugin(Star):
         LH_P = _lh(f_price)
 
         # --- 颜色 ---
-        dark = self.dark_mode
-        BG = (23, 26, 33) if dark else (232, 234, 240)
-        CARD_BG = (30, 45, 62) if dark else (245, 247, 252)
-        HDR_C = (102, 192, 244) if dark else (26, 26, 46)
-        TTL_C = (229, 229, 229) if dark else (17, 17, 17)
-        DSC_C = (143, 152, 160) if dark else (85, 85, 85)
-        FR_C = (102, 187, 106) if dark else (46, 125, 50)
-        UP_C = (255, 167, 38) if dark else (230, 81, 0)
-        PO_C = (98, 111, 120) if dark else (153, 153, 153)
-        FTR_C = (76, 96, 112) if dark else (170, 170, 170)
+        if self.theme == "snow":
+            BG = (220, 233, 245)
+            CARD_BG = (247, 251, 255)
+            HDR_C = (47, 111, 179)
+            TTL_C = (26, 42, 66)
+            DSC_C = (90, 108, 132)
+            FR_C = (30, 142, 90)
+            UP_C = (214, 122, 24)
+            PO_C = (150, 164, 182)
+            FTR_C = (140, 160, 184)
+        elif self.theme == "dark":
+            BG = (23, 26, 33)
+            CARD_BG = (30, 45, 62)
+            HDR_C = (102, 192, 244)
+            TTL_C = (229, 229, 229)
+            DSC_C = (143, 152, 160)
+            FR_C = (102, 187, 106)
+            UP_C = (255, 167, 38)
+            PO_C = (98, 111, 120)
+            FTR_C = (76, 96, 112)
+        else:
+            BG = (232, 234, 240)
+            CARD_BG = (245, 247, 252)
+            HDR_C = (26, 26, 46)
+            TTL_C = (17, 17, 17)
+            DSC_C = (85, 85, 85)
+            FR_C = (46, 125, 50)
+            UP_C = (230, 81, 0)
+            PO_C = (153, 153, 153)
+            FTR_C = (170, 170, 170)
 
         # --- 数据清洗（无需 HTML 转义） ---
         cleaned: list[dict] = []
@@ -1133,9 +1576,20 @@ class EpicFreeGamePlugin(Star):
         if not cards:
             eh = 300 * S
             img = PILImage.new("RGB", (W, eh), BG)
+            if self.theme == "snow":
+                self._draw_snow_backdrop(img, S)
+                self._draw_snowflakes(img, S)
+                self._draw_snow_ground(img, S)
+                self._draw_snow_scene(img, S)
             draw = ImageDraw.Draw(img)
             hdr = "Epic免费游戏"
             draw.text(((W - f_header.getlength(hdr)) / 2, PAD), hdr, fill=HDR_C, font=f_header)
+            if self.theme == "snow":
+                hw = f_header.getlength(hdr)
+                hb = f_header.getbbox("Ag中")
+                hcy = PAD + (hb[3] - hb[1]) / 2
+                for fx in ((W - hw) / 2 - 22 * S, (W + hw) / 2 + 22 * S):
+                    self._draw_flake_icon(draw, fx, hcy, 8 * S, HDR_C, max(1, int(1.5 * S)))
             hint = "暂无免费游戏数据 🎮"
             draw.text(((W - f_title.getlength(hint)) / 2, eh // 2), hint, fill=DSC_C, font=f_title)
             return self._pil_to_comp_image(img)
@@ -1155,17 +1609,30 @@ class EpicFreeGamePlugin(Star):
         ftr_bbox = f_footer.getbbox("Ag中")
         ftr_h = ftr_bbox[3] - ftr_bbox[1]
         footer_block = 20 * S + ftr_h + PAD
+        if self.theme == "snow":
+            # 为底部积雪留出空间，避免页脚压在雪堆上
+            footer_block += 32 * S
 
         grid_h = sum(rh for _, _, rh in rows) + GAP * max(0, len(rows) - 1)
         total_h = header_block + grid_h + footer_block
 
         # --- 创建画布并绘制 ---
         img = PILImage.new("RGB", (W, total_h), BG)
+        if self.theme == "snow":
+            self._draw_snow_backdrop(img, S)
+            self._draw_snowflakes(img, S)
+            self._draw_snow_ground(img, S)
+            self._draw_snow_scene(img, S)
         draw = ImageDraw.Draw(img)
 
         # 标题
         hdr = "Epic免费游戏"
         draw.text(((W - f_header.getlength(hdr)) / 2, PAD), hdr, fill=HDR_C, font=f_header)
+        if self.theme == "snow":
+            hw = f_header.getlength(hdr)
+            hcy = PAD + hdr_h / 2
+            for fx in ((W - hw) / 2 - 22 * S, (W + hw) / 2 + 22 * S):
+                self._draw_flake_icon(draw, fx, hcy, 8 * S, HDR_C, max(1, int(1.5 * S)))
 
         y = header_block
         for left, right, row_h in rows:
@@ -1180,6 +1647,8 @@ class EpicFreeGamePlugin(Star):
                     [(x, y), (x + CW, y + row_h)],
                     radius=CRAD, fill=CARD_BG,
                 )
+                if self.theme == "snow":
+                    self._draw_card_snow(img, x, y, CW, row_h, S)
 
                 cx = x + CPAD
                 cy = y + CPAD

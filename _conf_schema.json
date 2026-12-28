@@ -24,8 +24,15 @@
     "dark_mode": {
         "description": "深色模式",
         "type": "bool",
-        "hint": "开启后使用 Steam 风格深色主题，关闭则为浅色模式。",
+        "hint": "开启后使用 Steam 风格深色主题，关闭则为浅色模式。仅在「主题」设为「跟随深色模式」时生效。",
         "default": true
+    },
+    "theme": {
+        "description": "主题",
+        "type": "string",
+        "options": ["跟随深色模式", "深色", "浅色", "下雪"],
+        "hint": "卡片主题。跟随深色模式: 由「深色模式」开关决定深色/浅色；下雪: 冬日冰雪主题，冰蓝渐变背景配雪花点缀。",
+        "default": "跟随深色模式"
     },
     "render_mode": {
         "description": "渲染方式",

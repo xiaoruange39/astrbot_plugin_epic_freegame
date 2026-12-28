@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.1.1] - 2026-12-28
+
+### Added
+- 新增「下雪」主题：冰蓝渐变雪景背景、霜白毛玻璃卡片，浏览器渲染与 Pillow 本地渲染均支持。
+- 新增 `theme` 配置项（跟随深色模式 / 深色 / 浅色 / 下雪），默认「跟随深色模式」，完全兼容旧的 `dark_mode` 开关。
+
 ## [v1.0.8] - 2026-05-07
 
 ### Fixed
